@@ -1,4 +1,4 @@
-name: Build and publish browser game
+name: Build and publish browser voxel game
 
 on:
   workflow_dispatch:
@@ -24,18 +24,19 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Build WebAssembly client
+      - name: Build Classic client
         run: make PLAT=web
 
-      - name: Prepare Pages artifact
+      - name: Prepare Pages site
         run: |
-          mkdir -p public
-          cp ClassiCube.html public/index.html
-          cp ClassiCube.js public/
-          cp ClassiCube.wasm public/
-          if [ -f ClassiCube.data ]; then cp ClassiCube.data public/; fi
+          mkdir -p public/classic
+          cp minecraft.html public/index.html
+          cp ClassiCube.html public/classic/index.html
+          cp ClassiCube.js public/classic/
+          cp ClassiCube.wasm public/classic/
+          if [ -f ClassiCube.data ]; then cp ClassiCube.data public/classic/; fi
           touch public/.nojekyll
-          ls -lah public
+          find public -maxdepth 2 -type f -print
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
