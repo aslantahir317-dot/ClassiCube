@@ -29,12 +29,15 @@ jobs:
 
       - name: Prepare Pages site
         run: |
-          mkdir -p public/classic
-          cp minecraft.html public/index.html
-          cp build/web/ClassiCube.html public/classic/index.html
-          cp build/web/ClassiCube.js public/classic/
-          cp build/web/ClassiCube.wasm public/classic/
-          if [ -f build/web/ClassiCube.data ]; then cp build/web/ClassiCube.data public/classic/; fi
+          test -s ClassiCube.html
+          test -s ClassiCube.js
+          test -s ClassiCube.wasm
+          mkdir -p public/prototype
+          cp ClassiCube.html public/index.html
+          cp ClassiCube.js public/
+          cp ClassiCube.wasm public/
+          if [ -f ClassiCube.data ]; then cp ClassiCube.data public/; fi
+          cp minecraft.html public/prototype/index.html
           touch public/.nojekyll
           find public -maxdepth 2 -type f -print
 

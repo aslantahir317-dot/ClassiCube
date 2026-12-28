@@ -21,6 +21,7 @@
 #include "Particle.h"
 #include "Http.h"
 #include "Inventory.h"
+#include "Sandbox.h"
 #include "Input.h"
 #include "InputHandler.h"
 #include "Server.h"
@@ -427,6 +428,7 @@ static void Game_Load(void) {
 
 	Game_AddComponent(&Animations_Component);
 	Game_AddComponent(&Inventory_Component);
+	Game_AddComponent(&Sandbox_Component);
 	Game_AddComponent(&Builder_Component);
 	Game_AddComponent(&MapRenderer_Component);
 	Game_AddComponent(&EnvRenderer_Component);
