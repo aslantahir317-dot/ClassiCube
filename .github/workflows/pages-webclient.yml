@@ -1,0 +1,54 @@
+name: Build and publish browser game
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - master
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: emscripten/emsdk:latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build WebAssembly client
+        run: make PLAT=web
+
+      - name: Prepare Pages artifact
+        run: |
+          mkdir -p public
+          cp ClassiCube.html public/index.html
+          cp ClassiCube.js public/
+          cp ClassiCube.wasm public/
+          if [ -f ClassiCube.data ]; then cp ClassiCube.data public/; fi
+          touch public/.nojekyll
+          ls -lah public
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
