@@ -100,6 +100,7 @@ cc_bool Sandbox_RemoveItem(cc_uint16 itemId, cc_uint8 variant, cc_uint16 count);
 
 /* Crafting: move items from inventory to a 3x3 grid, then craft a matching recipe. */
 cc_bool Sandbox_SetCraftingSlot(int slot, cc_uint16 itemId, cc_uint8 variant, cc_uint8 count);
+cc_bool Sandbox_ClearCraftingSlot(int slot);
 int Sandbox_GetRecipeCount(void);
 const struct SandboxRecipe* Sandbox_GetRecipe(int index);
 cc_bool Sandbox_Craft(void);
