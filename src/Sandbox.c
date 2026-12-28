@@ -1,5 +1,6 @@
 #include "Sandbox.h"
 #include "Game.h"
+#include "Funcs.h"
 
 struct SandboxState Sandbox;
 
@@ -249,6 +250,7 @@ cc_bool Sandbox_Craft(void) {
 }
 
 static cc_bool Sandbox_TickTask(struct ScheduledTask2* task) {
+	(void)task;
 	Sandbox_Tick();
 	return true;
 }
