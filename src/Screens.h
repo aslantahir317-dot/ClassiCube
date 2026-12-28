@@ -26,6 +26,7 @@ int Screen_TPointer(void* s, int id, int x, int y);
 void Screen_NullFunc(void* screen);
 void Screen_NullUpdate(void* screen, float delta);
 
+void SandboxScreen_Show(void);
 void InventoryScreen_Show(void);
 void InventoryScreen_Hide(void);
 void HUDScreen_Show(void);
