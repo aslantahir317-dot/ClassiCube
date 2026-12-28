@@ -6,7 +6,7 @@
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#87ceeb;font-family:system-ui,Arial;color:#fff;touch-action:none}
 #game{display:block;width:100%;height:100%}#hud{position:fixed;inset:0;pointer-events:none}
-#top{position:absolute;top:12px;left:12px;text-shadow:1px 2px 3px #000;font-weight:700}
+#stats{position:absolute;top:48px;left:12px;background:#0009;padding:7px 10px;border-radius:8px;font-size:13px;text-shadow:1px 1px 2px #000}#mode{position:absolute;top:88px;left:12px;pointer-events:auto}#top{position:absolute;top:12px;left:12px;text-shadow:1px 2px 3px #000;font-weight:700}
 #hint{position:absolute;top:12px;right:12px;background:#0008;padding:8px 12px;border-radius:8px;font-size:12px}
 #cross{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:26px;text-shadow:0 1px 3px #000}
 #bar{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);display:flex;gap:4px;pointer-events:auto;background:#1119;padding:5px;border:2px solid #ddd9;border-radius:8px}
@@ -23,7 +23,7 @@ button{border:2px solid #ffffff99;background:#2229;color:white;border-radius:10p
 <body>
 <canvas id="game"></canvas>
 <div id="hud">
- <div id="top">🌿 BLOCKWORLD <span style="font-size:12px">| yaratıcı mod</span></div>
+ <div id="top">🌿 BLOCKWORLD <span id="modeLabel" style="font-size:12px">| hayatta kalma</span></div><div id="stats">❤️ Can: <b id="hp">20</b>　🍗 Açlık: <b id="food">20</b><br>Envanter: <span id="inv">yükleniyor</span></div><button id="mode" type="button">YARATICI MOD</button>
  <div id="hint">WASD: hareket · Fare: bakış · Sol tık: kır · Sağ tık: koy</div>
  <div id="cross">+</div>
  <div id="help">Dünyaya hoş geldin! Bilgisayarda tıkla ve fareyi kilitle.<br>Telefonda yön tuşlarını kullan, ekranda sürükleyerek bak.</div>
@@ -42,7 +42,7 @@ const renderer=new THREE.WebGLRenderer({canvas,antialias:false});renderer.setPix
 scene.add(new THREE.HemisphereLight(0xffffff,0x65734d,2));const sun=new THREE.DirectionalLight(0xffffff,2);sun.position.set(-20,35,15);scene.add(sun);
 const mats={grass:new THREE.MeshLambertMaterial({color:0x58a83c}),dirt:new THREE.MeshLambertMaterial({color:0x80502d}),stone:new THREE.MeshLambertMaterial({color:0x858585}),wood:new THREE.MeshLambertMaterial({color:0x98602f}),sand:new THREE.MeshLambertMaterial({color:0xd9c27a}),leaf:new THREE.MeshLambertMaterial({color:0x287a32})};
 const icons={grass:'🟩',dirt:'🟫',stone:'⬜',wood:'🪵',sand:'🟨'};
-const geo=new THREE.BoxGeometry(1,1,1), blocks=new Map(), meshes=[];let selected='grass';
+const geo=new THREE.BoxGeometry(1,1,1), blocks=new Map(), meshes=[];let selected='grass';const inventory={grass:20,dirt:20,stone:20,wood:10,sand:10};let creative=false,hp=20,food=20,foodClock=0;const invNames={grass:'Çimen',dirt:'Toprak',stone:'Taş',wood:'Odun',sand:'Kum'};function updateStats(){document.querySelector('#hp').textContent=hp;document.querySelector('#food').textContent=food;document.querySelector('#inv').textContent=Object.keys(inventory).map(k=>invNames[k]+' '+inventory[k]).join(' · ')}
 const key=(x,y,z)=>x+','+y+','+z;
 function addBlock(x,y,z,type){const k=key(x,y,z);if(blocks.has(k))return;const m=new THREE.Mesh(geo,mats[type]||mats.grass);m.position.set(x,y,z);m.userData={x,y,z,type};scene.add(m);blocks.set(k,m);meshes.push(m)}
 function removeBlock(m){const d=m.userData;scene.remove(m);blocks.delete(key(d.x,d.y,d.z));const i=meshes.indexOf(m);if(i>=0)meshes.splice(i,1)}
@@ -60,12 +60,12 @@ document.addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if('12345
 document.addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 document.querySelectorAll('[data-m]').forEach(b=>{const k=b.dataset.m;b.addEventListener('pointerdown',e=>{touchMove[k]=true;b.setPointerCapture(e.pointerId)});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>b.addEventListener(ev,()=>touchMove[k]=false))});
 const ray=new THREE.Raycaster();function target(){ray.setFromCamera(new THREE.Vector2(0,0),camera);return ray.intersectObjects(meshes,false)[0]}
-function breakBlock(){const hit=target();if(hit&&hit.distance<7)removeBlock(hit.object)}
-function placeBlock(){const hit=target();if(!hit||hit.distance>7)return;const p=hit.object.position.clone().add(hit.face.normal);const x=Math.round(p.x),y=Math.round(p.y),z=Math.round(p.z);if(camera.position.distanceTo(new THREE.Vector3(x,y,z))>1.5)addBlock(x,y,z,selected)}
-document.querySelector('#break').onclick=breakBlock;document.querySelector('#place').onclick=placeBlock;canvas.addEventListener('contextmenu',e=>{e.preventDefault();placeBlock()});canvas.addEventListener('mousedown',e=>{if(e.button===0)breakBlock();if(e.button===2)placeBlock()});
+function breakBlock(){const hit=target();if(hit&&hit.distance<7){const type=hit.object.userData.type;if(!creative&&inventory[type]!==undefined)inventory[type]++;removeBlock(hit.object);updateStats()}}
+function placeBlock(){const hit=target();if(!hit||hit.distance>7)return;const p=hit.object.position.clone().add(hit.face.normal);const x=Math.round(p.x),y=Math.round(p.y),z=Math.round(p.z);if(camera.position.distanceTo(new THREE.Vector3(x,y,z))>1.5&&(creative||inventory[selected]>0)){addBlock(x,y,z,selected);if(!creative)inventory[selected]--;updateStats()}}
+document.querySelector('#mode').onclick=()=>{creative=!creative;document.querySelector('#modeLabel').textContent=creative?'| yaratıcı mod':'| hayatta kalma';document.querySelector('#mode').textContent=creative?'HAYATTA KALMA':'YARATICI MOD';document.querySelector('#stats').style.display=creative?'none':'block'};document.querySelector('#break').onclick=breakBlock;document.querySelector('#place').onclick=placeBlock;canvas.addEventListener('contextmenu',e=>{e.preventDefault();placeBlock()});canvas.addEventListener('mousedown',e=>{if(e.button===0)breakBlock();if(e.button===2)placeBlock()});
 function select(t){selected=t;document.querySelectorAll('.slot').forEach(s=>s.classList.toggle('sel',s.dataset.type===t))}
 const bar=document.querySelector('#bar');['grass','dirt','stone','wood','sand'].forEach((t,i)=>{const s=document.createElement('button');s.className='slot'+(i===0?' sel':'');s.dataset.type=t;s.textContent=icons[t];s.onclick=()=>select(t);bar.append(s)});
-let prev=performance.now();function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-prev)/1000,.05);prev=now;direction();const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw)),move=new THREE.Vector3();if(keys.w||keys.arrowup||touchMove.forward)move.add(forward);if(keys.s||keys.arrowdown||touchMove.back)move.sub(forward);if(keys.d||keys.arrowright||touchMove.right)move.add(right);if(keys.a||keys.arrowleft||touchMove.left)move.sub(right);if(move.lengthSq())camera.position.addScaledVector(move.normalize(),dt*6);camera.position.y= Math.max(camera.position.y,2);renderer.render(scene,camera)}
-requestAnimationFrame(animate);addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+let prev=performance.now();function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-prev)/1000,.05);prev=now;if(!creative){foodClock+=dt;if(foodClock>30){foodClock=0;food=Math.max(0,food-1);if(food===0)hp=Math.max(1,hp-1);updateStats()}}direction();const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw)),move=new THREE.Vector3();if(keys.w||keys.arrowup||touchMove.forward)move.add(forward);if(keys.s||keys.arrowdown||touchMove.back)move.sub(forward);if(keys.d||keys.arrowright||touchMove.right)move.add(right);if(keys.a||keys.arrowleft||touchMove.left)move.sub(right);if(move.lengthSq())camera.position.addScaledVector(move.normalize(),dt*6);camera.position.y= Math.max(camera.position.y,2);renderer.render(scene,camera)}
+updateStats();requestAnimationFrame(animate);addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 setTimeout(()=>document.querySelector('#help').style.display='none',10000);
 </script></body></html>
