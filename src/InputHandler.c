@@ -25,6 +25,7 @@
 #include "Protocol.h"
 #include "AxisLinesRenderer.h"
 #include "Picking.h"
+#include "Sandbox.h"
 
 static cc_bool input_buttonsDown[3];
 static int input_pickingId = -1;
@@ -414,6 +415,25 @@ static void InputHandler_DeleteBlock(void) {
 	old = World_GetBlock(pos.x, pos.y, pos.z);
 	if (Blocks.Draw[old] == DRAW_GAS || !Blocks.CanDelete[old]) return;
 
+	/* Sandbox blocks become inventory items before the world cell is cleared. */
+	if (Sandbox.active) {
+		cc_uint16 item = 0;
+		switch (old) {
+		case BLOCK_STONE:    item = SANDBOX_ITEM_STONE; break;
+		case BLOCK_COBBLE:   item = SANDBOX_ITEM_COBBLESTONE; break;
+		case BLOCK_WOOD:
+		case BLOCK_LOG:      item = SANDBOX_ITEM_WOOD_LOG; break;
+		case BLOCK_IRON_ORE: item = SANDBOX_ITEM_IRON_ORE; break;
+		case BLOCK_COAL_ORE: item = SANDBOX_ITEM_COAL; break;
+		case BLOCK_ICE:      item = SANDBOX_ITEM_BRITTLE_ICE; break;
+		case BLOCK_SNOW:     item = SANDBOX_ITEM_SNOW_BRICKS; break;
+		}
+		if (item && !Sandbox_AddItem(item, 0, 1)) {
+			Chat_AddRaw("&eInventory full. Block was not broken.");
+			return;
+		}
+	}
+
 	Game_ChangeBlock(pos.x, pos.y, pos.z, BLOCK_AIR);
 	Event_RaiseBlock(&UserEvents.BlockChanged, pos, old, BLOCK_AIR);
 }
@@ -424,8 +444,22 @@ static void InputHandler_PlaceBlock(void) {
 	pos = Game_SelectedPos.translatedPos;
 	if (!Game_SelectedPos.valid || !World_Contains(pos.x, pos.y, pos.z)) return;
 
-	old   = World_GetBlock(pos.x, pos.y, pos.z);
-	block = Inventory_SelectedBlock;
+	old = World_GetBlock(pos.x, pos.y, pos.z);
+	if (Sandbox.active) {
+		struct SandboxItemStack* held = &Sandbox.inventory[Sandbox.selectedHotbar];
+		if (!held->itemId || !held->count) return;
+		switch (held->itemId) {
+		case SANDBOX_ITEM_STONE:       block = BLOCK_STONE; break;
+		case SANDBOX_ITEM_COBBLESTONE: block = BLOCK_COBBLE; break;
+		case SANDBOX_ITEM_WOOD_LOG:    block = BLOCK_LOG; break;
+		case SANDBOX_ITEM_IRON_ORE:    block = BLOCK_IRON_ORE; break;
+		case SANDBOX_ITEM_BRITTLE_ICE: block = BLOCK_ICE; break;
+		case SANDBOX_ITEM_SNOW_BRICKS: block = BLOCK_SNOW; break;
+		default: return;
+		}
+	} else {
+		block = Inventory_SelectedBlock;
+	}
 	if (AutoRotate_Enabled) block = AutoRotate_RotateBlock(block);
 
 	if (Game_CanPick(old) || !Blocks.CanPlace[block]) return;
@@ -438,6 +472,10 @@ static void InputHandler_PlaceBlock(void) {
 	if (!CheckIsFree(block)) return;
 
 	Game_ChangeBlock(pos.x, pos.y, pos.z, block);
+	if (Sandbox.active) {
+		struct SandboxItemStack* held = &Sandbox.inventory[Sandbox.selectedHotbar];
+		Sandbox_RemoveItem(held->itemId, held->variant, 1);
+	}
 	Event_RaiseBlock(&UserEvents.BlockChanged, pos, old, block);
 }
 
