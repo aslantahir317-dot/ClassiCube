@@ -203,6 +203,18 @@ cc_bool Sandbox_SetCraftingSlot(int slot, cc_uint16 itemId, cc_uint8 variant, cc
 	return true;
 }
 
+cc_bool Sandbox_ClearCraftingSlot(int slot) {
+	struct SandboxItemStack* stack;
+	if (slot < 0 || slot >= SANDBOX_CRAFTING_SLOTS) return false;
+	stack = &Sandbox.crafting[slot];
+	if (!stack->itemId || !stack->count) return false;
+	if (!Sandbox_AddItem(stack->itemId, stack->variant, stack->count)) return false;
+	stack->itemId = 0;
+	stack->variant = 0;
+	stack->count = 0;
+	return true;
+}
+
 int Sandbox_GetRecipeCount(void) {
 	return Array_Elems(sandboxRecipes);
 }
