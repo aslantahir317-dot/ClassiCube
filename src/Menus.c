@@ -482,7 +482,7 @@ static struct PauseScreen {
 	Screen_Body
 	int descsCount;
 	const struct SimpleButtonDesc* descs;
-	struct ButtonWidget btns[PAUSE_MAX_BTNS], quit, back;
+	struct ButtonWidget btns[PAUSE_MAX_BTNS], quit, back, sandbox;
 	struct TextWidget title;
 } PauseScreen;
 
@@ -512,7 +512,14 @@ static void PauseScreenBase_AddWidgets(struct PauseScreen* s, int width) {
 /*########################################################################################################################*
 *-------------------------------------------------------PauseScreen-------------------------------------------------------*
 *#########################################################################################################################*/
-static struct Widget* pause_widgets[1 + 6 + 2];
+static struct Widget* pause_widgets[1 + 6 + 2 + 1];
+
+static void PauseScreen_Sandbox(void* screen, void* widget) {
+	Gui_Remove((struct Screen*)&PauseScreen);
+	Sandbox_Init(1, SANDBOX_MODE_SURVIVAL);
+	Sandbox_AddItem(SANDBOX_ITEM_WOOD_LOG, 0, 8);
+	SandboxScreen_Show();
+}
 
 static void PauseScreen_CheckHacksAllowed(void* screen) {
 	struct PauseScreen* s = (struct PauseScreen*)screen;
@@ -529,6 +536,7 @@ static void PauseScreen_ContextRecreated(void* screen) {
 	PauseScreenBase_ContextRecreated(s, &titleFont);
 
 	ButtonWidget_SetConst(&s->quit, "Quit game", &titleFont);
+	ButtonWidget_SetConst(&s->sandbox, "Sandbox inventory test", &titleFont);
 	PauseScreen_CheckHacksAllowed(s);
 	Font_Free(&titleFont);
 }
@@ -538,6 +546,8 @@ static void PauseScreen_Layout(void* screen) {
 	Menu_LayoutButtons(s->btns, s->descs, s->descsCount);
 	Menu_LayoutBack(&s->back);
 	Widget_SetLocation(&s->quit,  ANCHOR_MAX,    ANCHOR_MAX,    5,    5);
+	Widget_SetLocation(&s->sandbox, ANCHOR_CENTRE, ANCHOR_CENTRE, 0, 112);
+	Widget_Layout(&s->sandbox);
 	Widget_SetLocation(&s->title, ANCHOR_CENTRE, ANCHOR_CENTRE, 0, -100);
 }
 
@@ -562,6 +572,7 @@ static void PauseScreen_Init(void* screen) {
 	s->descsCount = Array_Elems(descs);
 	PauseScreenBase_AddWidgets(s, 300);
 	ButtonWidget_Add(s, &s->quit, 120, PauseScreenBase_Quit);
+	ButtonWidget_Add(s, &s->sandbox, 190, PauseScreen_Sandbox);
 	s->maxVertices = Screen_CalcDefaultMaxVertices(s);
 
 	if (Server.IsSinglePlayer) return;
