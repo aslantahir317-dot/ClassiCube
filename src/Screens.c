@@ -1709,6 +1709,168 @@ void SpecialTextScreen_Show(void) { }
 
 
 /*########################################################################################################################*
+/*########################################################################################################################*
+*-----------------------------------------------------SandboxScreen-------------------------------------------------------*
+*#########################################################################################################################*/
+static struct SandboxScreen {
+	Screen_Body
+	struct FontDesc font;
+	struct TextWidget title;
+	struct ButtonWidget grid[SANDBOX_CRAFTING_SLOTS], previous, next, craft;
+	struct Widget* __widgets[1 + SANDBOX_CRAFTING_SLOTS + 3];
+	int selectedSlot;
+} SandboxScreen CC_BIG_VAR;
+
+static void SandboxScreen_Refresh(struct SandboxScreen* s) {
+	int i;
+	char buffer[128];
+	cc_string text;
+	const struct SandboxItemDef* def;
+	const struct SandboxItemStack* selected = NULL;
+
+	for (i = 0; i < SANDBOX_CRAFTING_SLOTS; i++) {
+		const struct SandboxItemStack* stack = &Sandbox.crafting[i];
+		String_InitArray(text, buffer);
+		def = Sandbox_GetItemDef(stack->itemId);
+		if (def && stack->count) {
+			String_AppendConst(&text, def->name);
+			String_AppendConst(&text, " x");
+			String_AppendInt(&text, stack->count);
+		} else {
+			String_AppendConst(&text, "Empty");
+		}
+		ButtonWidget_Set(&s->grid[i], &text, &s->font);
+	}
+
+	if (s->selectedSlot >= 0 && s->selectedSlot < SANDBOX_INVENTORY_SLOTS &&
+		Sandbox.inventory[s->selectedSlot].itemId) selected = &Sandbox.inventory[s->selectedSlot];
+	String_InitArray(text, buffer);
+	def = selected ? Sandbox_GetItemDef(selected->itemId) : NULL;
+	if (def) {
+		String_AppendConst(&text, "Selected: ");
+		String_AppendConst(&text, def->name);
+		String_AppendConst(&text, " x");
+		String_AppendInt(&text, selected->count);
+	} else {
+		String_AppendConst(&text, "No item selected");
+	}
+	TextWidget_Set(&s->title, &text, &s->font);
+	s->dirty = true;
+}
+
+static void SandboxScreen_SelectNext(struct SandboxScreen* s, int direction) {
+	int i, index;
+	for (i = 1; i <= SANDBOX_INVENTORY_SLOTS; i++) {
+		index = (s->selectedSlot + direction * i) % SANDBOX_INVENTORY_SLOTS;
+		if (index < 0) index += SANDBOX_INVENTORY_SLOTS;
+		if (!Sandbox.inventory[index].itemId) continue;
+		s->selectedSlot = index;
+		SandboxScreen_Refresh(s);
+		return;
+	}
+	s->selectedSlot = -1;
+	SandboxScreen_Refresh(s);
+}
+
+static void SandboxScreen_GridClick(void* screen, void* widget) {
+	struct SandboxScreen* s = (struct SandboxScreen*)screen;
+	int slot = (int)((struct ButtonWidget*)widget - s->grid);
+	struct SandboxItemStack* target;
+	struct SandboxItemStack* selected;
+	if (slot < 0 || slot >= SANDBOX_CRAFTING_SLOTS) return;
+	target = &Sandbox.crafting[slot];
+	if (target->itemId) {
+		Sandbox_ClearCraftingSlot(slot);
+	} else if (s->selectedSlot >= 0 && s->selectedSlot < SANDBOX_INVENTORY_SLOTS) {
+		selected = &Sandbox.inventory[s->selectedSlot];
+		if (selected->itemId) Sandbox_SetCraftingSlot(slot, selected->itemId, selected->variant, 1);
+	}
+	if (s->selectedSlot >= 0 && !Sandbox.inventory[s->selectedSlot].itemId) {
+		SandboxScreen_SelectNext(s, 1);
+	} else {
+		SandboxScreen_Refresh(s);
+	}
+}
+
+static void SandboxScreen_PreviousClick(void* screen, void* widget) {
+	SandboxScreen_SelectNext((struct SandboxScreen*)screen, -1);
+}
+static void SandboxScreen_NextClick(void* screen, void* widget) {
+	SandboxScreen_SelectNext((struct SandboxScreen*)screen, 1);
+}
+static void SandboxScreen_CraftClick(void* screen, void* widget) {
+	struct SandboxScreen* s = (struct SandboxScreen*)screen;
+	if (Sandbox_Craft()) Chat_AddRaw("&aCrafted successfully.");
+	else Chat_AddRaw("&eNo matching recipe or not enough inventory space.");
+	SandboxScreen_Refresh(s);
+}
+
+static void SandboxScreen_ContextLost(void* screen) {
+	struct SandboxScreen* s = (struct SandboxScreen*)screen;
+	Font_Free(&s->font);
+	Screen_ContextLost(s);
+}
+static void SandboxScreen_ContextRecreated(void* screen) {
+	struct SandboxScreen* s = (struct SandboxScreen*)screen;
+	Screen_UpdateVb(s);
+	Gui_MakeBodyFont(&s->font);
+	ButtonWidget_SetConst(&s->previous, "< Prev", &s->font);
+	ButtonWidget_SetConst(&s->next, "Next >", &s->font);
+	ButtonWidget_SetConst(&s->craft, "Craft", &s->font);
+	SandboxScreen_Refresh(s);
+}
+static void SandboxScreen_Init(void* screen) {
+	struct SandboxScreen* s = (struct SandboxScreen*)screen;
+	int i;
+	s->widgets = s->__widgets;
+	s->numWidgets = 0;
+	s->maxWidgets = Array_Elems(s->__widgets);
+	TextWidget_Add(s, &s->title);
+	for (i = 0; i < SANDBOX_CRAFTING_SLOTS; i++) {
+		ButtonWidget_Add(s, &s->grid[i], 82, SandboxScreen_GridClick);
+	}
+	ButtonWidget_Add(s, &s->previous, 72, SandboxScreen_PreviousClick);
+	ButtonWidget_Add(s, &s->next, 72, SandboxScreen_NextClick);
+	ButtonWidget_Add(s, &s->craft, 90, SandboxScreen_CraftClick);
+	s->maxVertices = Screen_CalcDefaultMaxVertices(s);
+	s->selectedSlot = -1;
+	for (i = 0; i < SANDBOX_INVENTORY_SLOTS; i++) {
+		if (Sandbox.inventory[i].itemId) { s->selectedSlot = i; break; }
+	}
+}
+static void SandboxScreen_Layout(void* screen) {
+	struct SandboxScreen* s = (struct SandboxScreen*)screen;
+	int i;
+	Widget_SetLocation(&s->title, ANCHOR_CENTRE, ANCHOR_MIN, 0, 8);
+	for (i = 0; i < SANDBOX_CRAFTING_SLOTS; i++) {
+		Widget_SetLocation(&s->grid[i], ANCHOR_CENTRE, ANCHOR_CENTRE,
+			(i % 3 - 1) * 92, (i / 3 - 1) * 48);
+		Widget_Layout(&s->grid[i]);
+	}
+	Widget_SetLocation(&s->previous, ANCHOR_CENTRE, ANCHOR_CENTRE, -112, 112);
+	Widget_SetLocation(&s->next, ANCHOR_CENTRE, ANCHOR_CENTRE, 112, 112);
+	Widget_SetLocation(&s->craft, ANCHOR_CENTRE, ANCHOR_CENTRE, 0, 112);
+	Widget_Layout(&s->title);
+	Widget_Layout(&s->previous);
+	Widget_Layout(&s->next);
+	Widget_Layout(&s->craft);
+}
+static const struct ScreenVTABLE SandboxScreen_VTABLE = {
+	SandboxScreen_Init, Screen_NullUpdate, Screen_NullFunc,
+	Screen_Render2Widgets, Screen_BuildMesh,
+	Menu_InputDown, Screen_InputUp, Screen_TKeyPress, Screen_TText,
+	Menu_PointerDown, Screen_PointerUp, Menu_PointerMove, Screen_TMouseScroll,
+	SandboxScreen_Layout, SandboxScreen_ContextLost, SandboxScreen_ContextRecreated
+};
+void SandboxScreen_Show(void) {
+	struct SandboxScreen* s = &SandboxScreen;
+	s->grabsInput = true;
+	s->closable = true;
+	s->VTABLE = &SandboxScreen_VTABLE;
+	Gui_Add((struct Screen*)s, GUI_PRIORITY_INVENTORY);
+}
+
+/*########################################################################################################################*
 *-----------------------------------------------------InventoryScreen-----------------------------------------------------*
 *#########################################################################################################################*/
 static struct InventoryScreen {
