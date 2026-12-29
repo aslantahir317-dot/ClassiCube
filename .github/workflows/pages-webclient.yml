@@ -1,3 +1,4 @@
+# Re-trigger Pages build after Actions permissions were confirmed.
 name: Build and publish browser voxel game
 
 on:
