@@ -248,7 +248,12 @@ static float CombinedNoise_Calc(const struct CombinedNoise* n, float x, float y)
 *#########################################################################################################################*/
 static int waterLevel, minHeight;
 static cc_int16* heightmap;
+static cc_uint8* biomeMap;
+static int iceCaveX[4], iceCaveZ[4], iceCaveCount;
 static RNGState rnd;
+#define BIOME_NONE 0
+#define BIOME_POPLAR 1
+#define BIOME_ICE_CAVE 2
 
 static void NotchyGen_FillOblateSpheroid(int x, int y, int z, float radius, BlockRaw block) {
 	int xBeg = Math_Floor(max(x - radius, 0));
@@ -477,6 +482,86 @@ static void NotchyGen_CarveCaves(void) {
 	}
 }
 
+
+static void NotchyGen_MarkBiome(int centerX, int centerZ, int radius, cc_uint8 biome) {
+	int xBeg = max(centerX - radius, 0), xEnd = min(centerX + radius, World.MaxX);
+	int zBeg = max(centerZ - radius, 0), zEnd = min(centerZ + radius, World.MaxZ);
+	int x, z, dx, dz;
+	for (z = zBeg; z <= zEnd; z++) {
+		dz = z - centerZ;
+		for (x = xBeg; x <= xEnd; x++) {
+			dx = x - centerX;
+			if (dx * dx + dz * dz <= radius * radius) biomeMap[z * World.Width + x] = biome;
+		}
+	}
+}
+
+static void NotchyGen_CreateBiomes(void) {
+	int area = World.Width * World.Length;
+	int poplarCount = min(4, max(1, area / 24000));
+	int i, x, z, radius;
+	Gen_CurrentState = "Creating biomes";
+	Gen_CurrentProgress = 0.0f;
+	Mem_Set(biomeMap, BIOME_NONE, area);
+	for (i = 0; i < poplarCount; i++) {
+		x = Random_Next(&rnd, World.Width);
+		z = Random_Next(&rnd, World.Length);
+		radius = 6 + Random_Next(&rnd, 8);
+		NotchyGen_MarkBiome(x, z, radius, BIOME_POPLAR);
+		Gen_CurrentProgress = (float)(i + 1) / (poplarCount + 1);
+	}
+	iceCaveCount = min(4, max(1, area / 50000));
+	for (i = 0; i < iceCaveCount; i++) {
+		x = Random_Next(&rnd, World.Width);
+		z = Random_Next(&rnd, World.Length);
+		iceCaveX[i] = x; iceCaveZ[i] = z;
+		radius = 5 + Random_Next(&rnd, 6);
+		NotchyGen_MarkBiome(x, z, radius, BIOME_ICE_CAVE);
+		Gen_CurrentProgress = (float)(poplarCount + i + 1) / (poplarCount + iceCaveCount);
+	}
+}
+
+
+static void NotchyGen_CarveIceCaves(void) {
+	int i, centerX, centerY, centerZ, radius;
+	int x, y, z, index;
+	Gen_CurrentState = "Carving ice caves";
+	if (World.Height < 16) return;
+	for (i = 0; i < iceCaveCount; i++) {
+		centerX = iceCaveX[i]; centerZ = iceCaveZ[i];
+		centerY = heightmap[centerZ * World.Width + centerX] / 2;
+		centerY = max(4, min(centerY, World.MaxY - 6));
+		radius = 4 + Random_Next(&rnd, 3);
+		NotchyGen_FillOblateSpheroid(centerX - 3, centerY, centerZ, (float)radius, BLOCK_AIR);
+		NotchyGen_FillOblateSpheroid(centerX, centerY, centerZ, (float)radius + 1.0f, BLOCK_AIR);
+		NotchyGen_FillOblateSpheroid(centerX + 3, centerY, centerZ, (float)radius, BLOCK_AIR);
+		/* Frost the exposed stone around the new chamber. */
+		for (z = max(0, centerZ - radius - 2); z <= min(World.MaxZ, centerZ + radius + 2); z++) {
+			for (x = max(0, centerX - radius - 5); x <= min(World.MaxX, centerX + radius + 5); x++) {
+				for (y = max(1, centerY - radius - 2); y <= min(World.MaxY - 1, centerY + radius + 2); y++) {
+					index = World_Pack(x, y, z);
+					if (Gen_Blocks[index] != BLOCK_STONE) continue;
+					if ((x > 0 && Gen_Blocks[index - 1] == BLOCK_AIR) || (x < World.MaxX && Gen_Blocks[index + 1] == BLOCK_AIR) ||
+						(y > 0 && Gen_Blocks[index - World.OneY] == BLOCK_AIR) || (y < World.MaxY && Gen_Blocks[index + World.OneY] == BLOCK_AIR) ||
+						(z > 0 && Gen_Blocks[index - World.Width] == BLOCK_AIR) || (z < World.MaxZ && Gen_Blocks[index + World.Width] == BLOCK_AIR)) Gen_Blocks[index] = BLOCK_FROSTED_STONE;
+				}
+			}
+		}
+		/* Hang crystals from the ceiling and grow them from the floor. */
+		for (z = max(0, centerZ - radius); z <= min(World.MaxZ, centerZ + radius); z++) {
+			for (x = max(0, centerX - radius - 3); x <= min(World.MaxX, centerX + radius + 3); x++) {
+				for (y = max(1, centerY - radius); y <= min(World.MaxY - 1, centerY + radius); y++) {
+					index = World_Pack(x, y, z);
+					if (Gen_Blocks[index] != BLOCK_AIR) continue;
+					if (Gen_Blocks[index + World.OneY] == BLOCK_FROSTED_STONE && ((x + z) % 4 == 0)) Gen_Blocks[index] = BLOCK_ICE_CRYSTAL;
+					else if (Gen_Blocks[index - World.OneY] == BLOCK_FROSTED_STONE && ((x - z) % 4 == 0)) Gen_Blocks[index] = BLOCK_ICE_CRYSTAL;
+				}
+			}
+		}
+		Gen_CurrentProgress = (float)(i + 1) / iceCaveCount;
+	}
+}
+
 static void NotchyGen_CarveOreVeins(float abundance, const char* state, BlockRaw block) {
 	int numVeins, veinLen;
 	float veinX, veinY, veinZ;
@@ -607,7 +692,8 @@ static void NotchyGen_CreateSurfaceLayer(void) {
 			if (above == BLOCK_STILL_WATER && (OctaveNoise_Calc(n2, (float)x, (float)z) > 12)) {
 				Gen_Blocks[index] = BLOCK_GRAVEL;
 			} else if (above == BLOCK_AIR) {
-				Gen_Blocks[index] = (y <= waterLevel && (OctaveNoise_Calc(n1, (float)x, (float)z) > 8)) ? BLOCK_SAND : BLOCK_GRASS;
+				Gen_Blocks[index] = biomeMap[hIndex - 1] == BIOME_ICE_CAVE ? BLOCK_SNOWY_GRASS :
+					(y <= waterLevel && (OctaveNoise_Calc(n1, (float)x, (float)z) > 8)) ? BLOCK_SAND : BLOCK_GRASS;
 			}
 		}
 	}
@@ -728,6 +814,10 @@ static void NotchyGen_PlantTrees(void) {
 
 					for (m = 0; m < count; m++) {
 						index = World_Pack(coords[m].x, coords[m].y, coords[m].z);
+						if (biomeMap[treeZ * World.Width + treeX] == BIOME_POPLAR) {
+							if (blocks[m] == BLOCK_LOG) blocks[m] = BLOCK_POPLAR_LOG;
+							if (blocks[m] == BLOCK_LEAVES) blocks[m] = BLOCK_POPLAR_LEAVES;
+						}
 						Gen_Blocks[index] = blocks[m];
 					}
 				}
@@ -742,30 +832,38 @@ static cc_bool NotchyGen_Prepare(int seed) {
 	minHeight  = World.Height;
 
 	heightmap  = (cc_int16*)Mem_TryAlloc(World.Width * World.Length, 2);
-	return heightmap != NULL;
+	if (!heightmap) return false;
+	biomeMap  = (cc_uint8*)Mem_TryAlloc(World.Width * World.Length, 1);
+	if (!biomeMap) { Mem_Free(heightmap); heightmap = NULL; return false; }
+	iceCaveCount = 0;
+	return true;
 }
 
 static void NotchyGen_Generate(void) {
 	GEN_COOP_BEGIN
 		GEN_COOP_STEP( 0, NotchyGen_CreateHeightmap() );
-		GEN_COOP_STEP( 1, NotchyGen_CreateStrata() );
-		GEN_COOP_STEP( 2, NotchyGen_CarveCaves() );
-		GEN_COOP_STEP( 3, NotchyGen_CarveOreVeins(0.9f, "Carving coal ore", BLOCK_COAL_ORE) );
-		GEN_COOP_STEP( 4, NotchyGen_CarveOreVeins(0.7f, "Carving iron ore", BLOCK_IRON_ORE) );
-		GEN_COOP_STEP( 5, NotchyGen_CarveOreVeins(0.5f, "Carving gold ore", BLOCK_GOLD_ORE) );
+		GEN_COOP_STEP( 1, NotchyGen_CreateBiomes() );
+		GEN_COOP_STEP( 2, NotchyGen_CreateStrata() );
+		GEN_COOP_STEP( 3, NotchyGen_CarveCaves() );
+		GEN_COOP_STEP( 4, NotchyGen_CarveIceCaves() );
+		GEN_COOP_STEP( 5, NotchyGen_CarveOreVeins(0.9f, "Carving coal ore", BLOCK_COAL_ORE) );
+		GEN_COOP_STEP( 6, NotchyGen_CarveOreVeins(0.7f, "Carving iron ore", BLOCK_IRON_ORE) );
+		GEN_COOP_STEP( 7, NotchyGen_CarveOreVeins(0.5f, "Carving gold ore", BLOCK_GOLD_ORE) );
 
-		GEN_COOP_STEP( 6, NotchyGen_FloodFillWaterBorders() );
-		GEN_COOP_STEP( 7, NotchyGen_FloodFillWater() );
-		GEN_COOP_STEP( 8, NotchyGen_FloodFillLava() );
+		GEN_COOP_STEP( 8, NotchyGen_FloodFillWaterBorders() );
+		GEN_COOP_STEP( 9, NotchyGen_FloodFillWater() );
+		GEN_COOP_STEP(10, NotchyGen_FloodFillLava() );
 
-		GEN_COOP_STEP( 9, NotchyGen_CreateSurfaceLayer() );
-		GEN_COOP_STEP(10, NotchyGen_PlantFlowers() );
-		GEN_COOP_STEP(11, NotchyGen_PlantMushrooms() );
-		GEN_COOP_STEP(12, NotchyGen_PlantTrees() );
+		GEN_COOP_STEP(11, NotchyGen_CreateSurfaceLayer() );
+		GEN_COOP_STEP(12, NotchyGen_PlantFlowers() );
+		GEN_COOP_STEP(13, NotchyGen_PlantMushrooms() );
+		GEN_COOP_STEP(14, NotchyGen_PlantTrees() );
 	GEN_COOP_END
 
 	Mem_Free(heightmap);
 	heightmap = NULL;
+	Mem_Free(biomeMap);
+	biomeMap = NULL;
 	gen_done  = true;
 }
 
