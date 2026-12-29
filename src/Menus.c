@@ -1223,9 +1223,10 @@ static void GenLevelScreen_Init(void* screen) {
 	s->maxWidgets = Array_Elems(s->__widgets);
 	s->selectedI  = -1;
 
-	GenLevelScreen_Make(s, 0, World.Width);
-	GenLevelScreen_Make(s, 1, World.Height);
-	GenLevelScreen_Make(s, 2, World.Length);
+	/* Larger default sandbox map, with a conservative memory footprint for WebAssembly. */
+	GenLevelScreen_Make(s, 0, World.Width  < 192 ? 192 : World.Width);
+	GenLevelScreen_Make(s, 1, World.Height < 96  ? 96  : World.Height);
+	GenLevelScreen_Make(s, 2, World.Length < 192 ? 192 : World.Length);
 	GenLevelScreen_Make(s, 3, 0);
 
 	TextWidget_Add(s,   &s->title);

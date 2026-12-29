@@ -415,19 +415,9 @@ static void InputHandler_DeleteBlock(void) {
 	old = World_GetBlock(pos.x, pos.y, pos.z);
 	if (Blocks.Draw[old] == DRAW_GAS || !Blocks.CanDelete[old]) return;
 
-	/* Sandbox blocks become inventory items before the world cell is cleared. */
+	/* Every breakable Classic/CPE block has a matching sandbox item. */
 	if (Sandbox.active) {
-		cc_uint16 item = 0;
-		switch (old) {
-		case BLOCK_STONE:    item = SANDBOX_ITEM_STONE; break;
-		case BLOCK_COBBLE:   item = SANDBOX_ITEM_COBBLESTONE; break;
-		case BLOCK_WOOD:
-		case BLOCK_LOG:      item = SANDBOX_ITEM_WOOD_LOG; break;
-		case BLOCK_IRON_ORE: item = SANDBOX_ITEM_IRON_ORE; break;
-		case BLOCK_COAL_ORE: item = SANDBOX_ITEM_COAL; break;
-		case BLOCK_ICE:      item = SANDBOX_ITEM_BRITTLE_ICE; break;
-		case BLOCK_SNOW:     item = SANDBOX_ITEM_SNOW_BRICKS; break;
-		}
+		cc_uint16 item = Sandbox_BlockToItem((cc_uint16)old);
 		if (item && !Sandbox_AddItem(item, 0, 1)) {
 			Chat_AddRaw("&eInventory full. Block was not broken.");
 			return;
@@ -447,15 +437,19 @@ static void InputHandler_PlaceBlock(void) {
 	old = World_GetBlock(pos.x, pos.y, pos.z);
 	if (Sandbox.active) {
 		struct SandboxItemStack* held = &Sandbox.inventory[Sandbox.selectedHotbar];
+		cc_uint16 blockId;
 		if (!held->itemId || !held->count) return;
-		switch (held->itemId) {
-		case SANDBOX_ITEM_STONE:       block = BLOCK_STONE; break;
-		case SANDBOX_ITEM_COBBLESTONE: block = BLOCK_COBBLE; break;
-		case SANDBOX_ITEM_WOOD_LOG:    block = BLOCK_LOG; break;
-		case SANDBOX_ITEM_IRON_ORE:    block = BLOCK_IRON_ORE; break;
-		case SANDBOX_ITEM_BRITTLE_ICE: block = BLOCK_ICE; break;
-		case SANDBOX_ITEM_SNOW_BRICKS: block = BLOCK_SNOW; break;
-		default: return;
+		if (Sandbox_ItemToBlock(held->itemId, &blockId)) {
+			block = (BlockID)blockId;
+		} else {
+			switch (held->itemId) {
+			case SANDBOX_ITEM_STONE: block = BLOCK_STONE; break;
+			case SANDBOX_ITEM_COBBLESTONE: block = BLOCK_COBBLE; break;
+			case SANDBOX_ITEM_WOOD_LOG: block = BLOCK_LOG; break;
+			case SANDBOX_ITEM_WOOD_PLANKS: block = BLOCK_WOOD; break;
+			case SANDBOX_ITEM_CRAFTING_TABLE: block = BLOCK_CRATE; break;
+			default: return;
+			}
 		}
 	} else {
 		block = Inventory_SelectedBlock;
