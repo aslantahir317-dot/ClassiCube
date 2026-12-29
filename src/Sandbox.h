@@ -89,6 +89,7 @@ void Sandbox_Init(cc_uint32 seed, enum SandboxMode mode);
 void Sandbox_Reset(void);
 void Sandbox_Tick(void);
 cc_bool Sandbox_SelectHotbar(int slot);
+cc_bool Sandbox_SwapInventorySlots(int first, int second);
 
 /* Item catalogue. Item ID zero is always empty/invalid. */
 const struct SandboxItemDef* Sandbox_GetItemDef(cc_uint16 itemId);

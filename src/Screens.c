@@ -1786,7 +1786,15 @@ static void SandboxScreen_InventoryClick(void* screen, void* widget) {
 	struct SandboxScreen* s = (struct SandboxScreen*)screen;
 	int slot = (int)((struct ButtonWidget*)widget - s->inventory);
 	if (slot < 0 || slot >= SANDBOX_INVENTORY_SLOTS) return;
-	s->selectedSlot = slot;
+	if (s->selectedSlot == slot) {
+		s->selectedSlot = -1;
+	} else if (s->selectedSlot >= 0 && s->selectedSlot < SANDBOX_INVENTORY_SLOTS) {
+		Sandbox_SwapInventorySlots(s->selectedSlot, slot);
+		s->selectedSlot = -1;
+	} else {
+		s->selectedSlot = slot;
+		if (slot < SANDBOX_HOTBAR_SLOTS) Sandbox_SelectHotbar(slot);
+	}
 	SandboxScreen_Refresh(s);
 }
 

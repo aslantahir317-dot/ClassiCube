@@ -168,6 +168,16 @@ cc_bool Sandbox_SelectHotbar(int slot) {
 	return true;
 }
 
+cc_bool Sandbox_SwapInventorySlots(int first, int second) {
+	struct SandboxItemStack temp;
+	if (first < 0 || first >= SANDBOX_INVENTORY_SLOTS ||
+		second < 0 || second >= SANDBOX_INVENTORY_SLOTS || first == second) return false;
+	temp = Sandbox.inventory[first];
+	Sandbox.inventory[first] = Sandbox.inventory[second];
+	Sandbox.inventory[second] = temp;
+	return true;
+}
+
 cc_uint16 Sandbox_CountItem(cc_uint16 itemId, cc_uint8 variant) {
 	int i, total = 0;
 	if (!Sandbox_GetItemDef(itemId)) return 0;
