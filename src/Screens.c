@@ -4,6 +4,7 @@
 #include "Event.h"
 #include "Platform.h"
 #include "Inventory.h"
+#include "Sandbox.h"
 #include "Drawer2D.h"
 #include "Graphics.h"
 #include "Funcs.h"
