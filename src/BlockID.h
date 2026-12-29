@@ -77,15 +77,6 @@ enum BLOCKID {
 	BLOCK_CRATE = 64,
 	BLOCK_STONE_BRICK = 65,
 
-	/* ClassiCube sandbox biome blocks (local world generation) */
-	BLOCK_POPLAR_LOG = 66,
-	BLOCK_POPLAR_LEAVES = 67,
-	BLOCK_FROSTED_STONE = 68,
-	BLOCK_ICE_CRYSTAL = 69,
-	BLOCK_FROZEN_SOIL = 70,
-	BLOCK_SNOWY_GRASS = 71,
-	BLOCK_GLACIAL_STONE = 72,
-
 	/* Max block ID used in original classic */
 	BLOCK_MAX_ORIGINAL = BLOCK_OBSIDIAN,
 	/* Max block ID used in original classic plus CPE blocks. */
@@ -94,7 +85,7 @@ enum BLOCKID {
 #if defined EXTENDED_BLOCKS
 	BLOCK_MAX_DEFINED = 0x2FF,
 #elif defined CC_BUILD_TINYMEM
-	BLOCK_MAX_DEFINED = BLOCK_GLACIAL_STONE,
+	BLOCK_MAX_DEFINED = BLOCK_MAX_CPE,
 #else
 	BLOCK_MAX_DEFINED = 0xFF,
 #endif

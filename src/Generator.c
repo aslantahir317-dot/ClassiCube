@@ -543,7 +543,7 @@ static void NotchyGen_CarveIceCaves(void) {
 					if (Gen_Blocks[index] != BLOCK_STONE) continue;
 					if ((x > 0 && Gen_Blocks[index - 1] == BLOCK_AIR) || (x < World.MaxX && Gen_Blocks[index + 1] == BLOCK_AIR) ||
 						(y > 0 && Gen_Blocks[index - World.OneY] == BLOCK_AIR) || (y < World.MaxY && Gen_Blocks[index + World.OneY] == BLOCK_AIR) ||
-						(z > 0 && Gen_Blocks[index - World.Width] == BLOCK_AIR) || (z < World.MaxZ && Gen_Blocks[index + World.Width] == BLOCK_AIR)) Gen_Blocks[index] = BLOCK_FROSTED_STONE;
+						(z > 0 && Gen_Blocks[index - World.Width] == BLOCK_AIR) || (z < World.MaxZ && Gen_Blocks[index + World.Width] == BLOCK_AIR)) Gen_Blocks[index] = BLOCK_ICE;
 				}
 			}
 		}
@@ -553,8 +553,8 @@ static void NotchyGen_CarveIceCaves(void) {
 				for (y = max(1, centerY - radius); y <= min(World.MaxY - 1, centerY + radius); y++) {
 					index = World_Pack(x, y, z);
 					if (Gen_Blocks[index] != BLOCK_AIR) continue;
-					if (Gen_Blocks[index + World.OneY] == BLOCK_FROSTED_STONE && ((x + z) % 4 == 0)) Gen_Blocks[index] = BLOCK_ICE_CRYSTAL;
-					else if (Gen_Blocks[index - World.OneY] == BLOCK_FROSTED_STONE && ((x - z) % 4 == 0)) Gen_Blocks[index] = BLOCK_ICE_CRYSTAL;
+					if (Gen_Blocks[index + World.OneY] == BLOCK_ICE && ((x + z) % 4 == 0)) Gen_Blocks[index] = BLOCK_ICE;
+					else if (Gen_Blocks[index - World.OneY] == BLOCK_ICE && ((x - z) % 4 == 0)) Gen_Blocks[index] = BLOCK_SNOW;
 				}
 			}
 		}
@@ -692,8 +692,12 @@ static void NotchyGen_CreateSurfaceLayer(void) {
 			if (above == BLOCK_STILL_WATER && (OctaveNoise_Calc(n2, (float)x, (float)z) > 12)) {
 				Gen_Blocks[index] = BLOCK_GRAVEL;
 			} else if (above == BLOCK_AIR) {
-				Gen_Blocks[index] = biomeMap[hIndex - 1] == BIOME_ICE_CAVE ? BLOCK_SNOWY_GRASS :
-					(y <= waterLevel && (OctaveNoise_Calc(n1, (float)x, (float)z) > 8)) ? BLOCK_SAND : BLOCK_GRASS;
+				if (biomeMap[hIndex - 1] == BIOME_ICE_CAVE) {
+						Gen_Blocks[index] = BLOCK_GRASS;
+						if (y < World.MaxY) Gen_Blocks[index + World.OneY] = BLOCK_SNOW;
+					} else {
+						Gen_Blocks[index] = (y <= waterLevel && (OctaveNoise_Calc(n1, (float)x, (float)z) > 8)) ? BLOCK_SAND : BLOCK_GRASS;
+					}
 			}
 		}
 	}
@@ -801,10 +805,14 @@ static void NotchyGen_PlantTrees(void) {
 				treeX += Random_Next(&rnd, 6) - Random_Next(&rnd, 6);
 				treeZ += Random_Next(&rnd, 6) - Random_Next(&rnd, 6);
 
-				if (!World_ContainsXZ(treeX, treeZ) || Random_Float(&rnd) >= 0.25f) continue;
-				treeY = heightmap[treeZ * World.Width + treeX] + 1;
-				if (treeY >= World.Height) continue;
-				treeHeight = 5 + Random_Next(&rnd, 3);
+				if (!World_ContainsXZ(treeX, treeZ)) continue;
+				{
+					cc_bool poplar = biomeMap[treeZ * World.Width + treeX] == BIOME_POPLAR;
+					if (Random_Float(&rnd) >= (poplar ? 0.55f : 0.25f)) continue;
+					treeY = heightmap[treeZ * World.Width + treeX] + 1;
+					if (treeY >= World.Height) continue;
+					treeHeight = poplar ? 7 + Random_Next(&rnd, 4) : 5 + Random_Next(&rnd, 3);
+				}
 
 				index = World_Pack(treeX, treeY, treeZ);
 				under = treeY > 0 ? Gen_Blocks[index - World.OneY] : BLOCK_AIR;
@@ -814,10 +822,6 @@ static void NotchyGen_PlantTrees(void) {
 
 					for (m = 0; m < count; m++) {
 						index = World_Pack(coords[m].x, coords[m].y, coords[m].z);
-						if (biomeMap[treeZ * World.Width + treeX] == BIOME_POPLAR) {
-							if (blocks[m] == BLOCK_LOG) blocks[m] = BLOCK_POPLAR_LOG;
-							if (blocks[m] == BLOCK_LEAVES) blocks[m] = BLOCK_POPLAR_LEAVES;
-						}
 						Gen_Blocks[index] = blocks[m];
 					}
 				}
