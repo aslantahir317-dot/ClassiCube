@@ -1716,8 +1716,9 @@ static struct SandboxScreen {
 	Screen_Body
 	struct FontDesc font;
 	struct TextWidget title;
+	struct ButtonWidget inventory[SANDBOX_INVENTORY_SLOTS];
 	struct ButtonWidget grid[SANDBOX_CRAFTING_SLOTS], previous, next, craft;
-	struct Widget* __widgets[1 + SANDBOX_CRAFTING_SLOTS + 3];
+	struct Widget* __widgets[1 + SANDBOX_INVENTORY_SLOTS + SANDBOX_CRAFTING_SLOTS + 3];
 	int selectedSlot;
 } SandboxScreen CC_BIG_VAR;
 
@@ -1727,6 +1728,14 @@ static void SandboxScreen_Refresh(struct SandboxScreen* s) {
 	cc_string text;
 	const struct SandboxItemDef* def;
 	const struct SandboxItemStack* selected = NULL;
+
+	for (i = 0; i < SANDBOX_INVENTORY_SLOTS; i++) {
+		const struct SandboxItemStack* stack = &Sandbox.inventory[i];
+		String_InitArray(text, buffer);
+		if (stack->itemId && stack->count) { String_AppendConst(&text, "x"); String_AppendInt(&text, stack->count); }
+		else { String_AppendConst(&text, "-"); }
+		ButtonWidget_Set(&s->inventory[i], &text, &s->font);
+	}
 
 	for (i = 0; i < SANDBOX_CRAFTING_SLOTS; i++) {
 		const struct SandboxItemStack* stack = &Sandbox.crafting[i];
@@ -1769,6 +1778,14 @@ static void SandboxScreen_SelectNext(struct SandboxScreen* s, int direction) {
 		return;
 	}
 	s->selectedSlot = -1;
+	SandboxScreen_Refresh(s);
+}
+
+static void SandboxScreen_InventoryClick(void* screen, void* widget) {
+	struct SandboxScreen* s = (struct SandboxScreen*)screen;
+	int slot = (int)((struct ButtonWidget*)widget - s->inventory);
+	if (slot < 0 || slot >= SANDBOX_INVENTORY_SLOTS) return;
+	s->selectedSlot = slot;
 	SandboxScreen_Refresh(s);
 }
 
@@ -1826,8 +1843,11 @@ static void SandboxScreen_Init(void* screen) {
 	s->numWidgets = 0;
 	s->maxWidgets = Array_Elems(s->__widgets);
 	TextWidget_Add(s, &s->title);
+	for (i = 0; i < SANDBOX_INVENTORY_SLOTS; i++) {
+		ButtonWidget_Add(s, &s->inventory[i], 48, SandboxScreen_InventoryClick);
+	}
 	for (i = 0; i < SANDBOX_CRAFTING_SLOTS; i++) {
-		ButtonWidget_Add(s, &s->grid[i], 82, SandboxScreen_GridClick);
+		ButtonWidget_Add(s, &s->grid[i], 68, SandboxScreen_GridClick);
 	}
 	ButtonWidget_Add(s, &s->previous, 72, SandboxScreen_PreviousClick);
 	ButtonWidget_Add(s, &s->next, 72, SandboxScreen_NextClick);
@@ -1841,15 +1861,20 @@ static void SandboxScreen_Init(void* screen) {
 static void SandboxScreen_Layout(void* screen) {
 	struct SandboxScreen* s = (struct SandboxScreen*)screen;
 	int i;
-	Widget_SetLocation(&s->title, ANCHOR_CENTRE, ANCHOR_MIN, 0, 8);
+	Widget_SetLocation(&s->title, ANCHOR_CENTRE, ANCHOR_MIN, 0, 4);
+	for (i = 0; i < SANDBOX_INVENTORY_SLOTS; i++) {
+		Widget_SetLocation(&s->inventory[i], ANCHOR_CENTRE, ANCHOR_CENTRE,
+			(i % 6 - 2) * 54, (i / 6 - 2) * 42 - 35);
+		Widget_Layout(&s->inventory[i]);
+	}
 	for (i = 0; i < SANDBOX_CRAFTING_SLOTS; i++) {
 		Widget_SetLocation(&s->grid[i], ANCHOR_CENTRE, ANCHOR_CENTRE,
-			(i % 3 - 1) * 92, (i / 3 - 1) * 48);
+			(i % 3 - 1) * 76, (i / 3) * 38 + 100);
 		Widget_Layout(&s->grid[i]);
 	}
-	Widget_SetLocation(&s->previous, ANCHOR_CENTRE, ANCHOR_CENTRE, -112, 112);
-	Widget_SetLocation(&s->next, ANCHOR_CENTRE, ANCHOR_CENTRE, 112, 112);
-	Widget_SetLocation(&s->craft, ANCHOR_CENTRE, ANCHOR_CENTRE, 0, 112);
+	Widget_SetLocation(&s->previous, ANCHOR_CENTRE, ANCHOR_CENTRE, -112, 225);
+	Widget_SetLocation(&s->next, ANCHOR_CENTRE, ANCHOR_CENTRE, 112, 225);
+	Widget_SetLocation(&s->craft, ANCHOR_CENTRE, ANCHOR_CENTRE, 0, 225);
 	Widget_Layout(&s->title);
 	Widget_Layout(&s->previous);
 	Widget_Layout(&s->next);

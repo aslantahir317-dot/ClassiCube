@@ -12,6 +12,7 @@ CC_BEGIN_HEADER
 #define SANDBOX_HOTBAR_SLOTS 9
 #define SANDBOX_CRAFTING_SLOTS 9
 #define SANDBOX_MAX_STACK 64
+#define SANDBOX_ITEM_BLOCK_BASE 64
 
 struct IGameComponent;
 
@@ -91,6 +92,8 @@ cc_bool Sandbox_SelectHotbar(int slot);
 
 /* Item catalogue. Item ID zero is always empty/invalid. */
 const struct SandboxItemDef* Sandbox_GetItemDef(cc_uint16 itemId);
+cc_uint16 Sandbox_BlockToItem(cc_uint16 blockId);
+cc_bool Sandbox_ItemToBlock(cc_uint16 itemId, cc_uint16* blockId);
 int Sandbox_GetItemCount(void);
 
 /* Inventory operations. Failed operations leave inventory unchanged. */

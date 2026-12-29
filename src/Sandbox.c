@@ -1,6 +1,7 @@
 #include "Sandbox.h"
 #include "Game.h"
 #include "Funcs.h"
+#include "BlockID.h"
 
 struct SandboxState Sandbox;
 
@@ -50,15 +51,57 @@ static const struct SandboxRecipe sandboxRecipes[] = {
 	}
 };
 
+static const struct SandboxItemDef sandboxBlockItems[BLOCK_MAX_CPE + 1] = {
+	{ "Air", 0, false },
+	{ "Stone", 64, true }, { "Grass", 64, true }, { "Dirt", 64, true },
+	{ "Cobble", 64, true }, { "Wood", 64, true }, { "Sapling", 64, true },
+	{ "Bedrock", 64, true }, { "Water", 64, true }, { "Still Water", 64, true },
+	{ "Lava", 64, true }, { "Still Lava", 64, true }, { "Sand", 64, true },
+	{ "Gravel", 64, true }, { "Gold Ore", 64, true }, { "Iron Ore", 64, true },
+	{ "Coal Ore", 64, true }, { "Log", 64, true }, { "Leaves", 64, true },
+	{ "Sponge", 64, true }, { "Glass", 64, true }, { "Red", 64, true },
+	{ "Orange", 64, true }, { "Yellow", 64, true }, { "Lime", 64, true },
+	{ "Green", 64, true }, { "Teal", 64, true }, { "Aqua", 64, true },
+	{ "Cyan", 64, true }, { "Blue", 64, true }, { "Indigo", 64, true },
+	{ "Violet", 64, true }, { "Magenta", 64, true }, { "Pink", 64, true },
+	{ "Black", 64, true }, { "Gray", 64, true }, { "White", 64, true },
+	{ "Dandelion", 64, true }, { "Rose", 64, true }, { "Brown Mushroom", 64, true },
+	{ "Red Mushroom", 64, true }, { "Gold Block", 64, true }, { "Iron Block", 64, true },
+	{ "Double Slab", 64, true }, { "Slab", 64, true }, { "Brick", 64, true },
+	{ "TNT", 64, true }, { "Bookshelf", 64, true }, { "Mossy Rocks", 64, true },
+	{ "Obsidian", 64, true }, { "Cobble Slab", 64, true }, { "Rope", 64, true },
+	{ "Sandstone", 64, true }, { "Snow", 64, true }, { "Fire", 64, true },
+	{ "Light Pink", 64, true }, { "Forest Green", 64, true }, { "Brown", 64, true },
+	{ "Deep Blue", 64, true }, { "Turquoise", 64, true }, { "Ice", 64, true },
+	{ "Ceramic Tile", 64, true }, { "Magma", 64, true }, { "Pillar", 64, true },
+	{ "Crate", 64, true }, { "Stone Brick", 64, true }
+};
+
 static struct ScheduledTask2 sandboxTickTask;
 
 const struct SandboxItemDef* Sandbox_GetItemDef(cc_uint16 itemId) {
-	if (itemId == SANDBOX_ITEM_NONE || itemId >= SANDBOX_ITEM_COUNT) return NULL;
-	return &sandboxItems[itemId - 1];
+	if (itemId == SANDBOX_ITEM_NONE) return NULL;
+	if (itemId < SANDBOX_ITEM_COUNT) return &sandboxItems[itemId - 1];
+	if (itemId > SANDBOX_ITEM_BLOCK_BASE &&
+		itemId <= SANDBOX_ITEM_BLOCK_BASE + BLOCK_MAX_CPE)
+		return &sandboxBlockItems[itemId - SANDBOX_ITEM_BLOCK_BASE];
+	return NULL;
+}
+
+cc_uint16 Sandbox_BlockToItem(cc_uint16 blockId) {
+	if (!blockId || blockId > BLOCK_MAX_CPE) return SANDBOX_ITEM_NONE;
+	return SANDBOX_ITEM_BLOCK_BASE + blockId;
+}
+
+cc_bool Sandbox_ItemToBlock(cc_uint16 itemId, cc_uint16* blockId) {
+	if (itemId <= SANDBOX_ITEM_BLOCK_BASE ||
+		itemId > SANDBOX_ITEM_BLOCK_BASE + BLOCK_MAX_CPE) return false;
+	*blockId = itemId - SANDBOX_ITEM_BLOCK_BASE;
+	return true;
 }
 
 int Sandbox_GetItemCount(void) {
-	return Array_Elems(sandboxItems);
+	return Array_Elems(sandboxItems) + BLOCK_MAX_CPE;
 }
 
 static cc_bool Sandbox_Matches(const struct SandboxItemStack* stack,
