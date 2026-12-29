@@ -24,7 +24,7 @@ static const struct SandboxItemDef sandboxItems[] = {
 	{ "Calcite",           64, true  },
 	{ "Ice Ball",          16, false },
 	{ "Wooden Pickaxe",     1, false },
-	{ "Sweet Berries",     64, false },
+	{ "Berry",             64, false },
 	{ "Raw Copper", 64, false },
 	{ "Copper Ingot", 64, false },
 	{ "Raw Gold", 64, false },
